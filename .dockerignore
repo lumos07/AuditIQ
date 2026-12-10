@@ -1,0 +1,8 @@
+.git/
+.env*
+**/__pycache__/
+.pytest_cache/
+temp/
+billing-data/
+data/vendor_profiles.json
+*.pdf

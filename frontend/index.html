@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AuditIQ — AI-Powered Invoice Intelligence</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════════════════
+       HEADER
+  ═══════════════════════════════════════════════ -->
+  <header class="app-header">
+    <div class="header-top">
+      <div class="brand">
+        <div class="brand-icon">⚡</div>
+        <div class="brand-text">
+          <span class="brand-name">Audit<em>IQ</em></span>
+          <span class="brand-sub">AI-Powered Invoice Intelligence Platform</span>
+        </div>
+      </div>
+
+      <div class="header-metrics">
+        <div class="metric-chip">
+          <span class="metric-val" id="statVendors">—</span>
+          <span class="metric-label">Vendors Mastered</span>
+        </div>
+        <div class="metric-chip">
+          <span class="metric-val" id="statTokens">—</span>
+          <span class="metric-label">Tokens Saved</span>
+        </div>
+        <div class="metric-chip">
+          <span class="metric-val" id="statTime">—</span>
+          <span class="metric-label">Avg Extraction</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="feature-pills">
+      <span class="pill">Gemini 2.5 Flash</span>
+      <span class="pill">HSN / GST Validation</span>
+      <span class="pill">GSTIN Format Check</span>
+      <span class="pill">Math Verification</span>
+      <span class="pill">PO Reconciliation</span>
+      <span class="pill">HITL Learning</span>
+      <span class="pill">Vendor Auto-Routing</span>
+      <span class="pill">Excel Export</span>
+    </div>
+
+    <nav class="tab-nav">
+      <button class="tab-btn active" data-tab="invoice" onclick="switchTab('invoice')">
+        <span class="tab-icon">📄</span> Invoice Parser
+      </button>
+      <button class="tab-btn" data-tab="matching" onclick="switchTab('matching')">
+        <span class="tab-icon">🔍</span> PO Reconciliation
+      </button>
+      <button class="tab-btn" data-tab="kb" onclick="switchTab('kb')">
+        <span class="tab-icon">🧠</span> Knowledge Base
+      </button>
+    </nav>
+  </header>
+
+  <!-- ═══════════════════════════════════════════════
+       MAIN
+  ═══════════════════════════════════════════════ -->
+  <main class="app-main">
+
+    <!-- ──────────────────────────────────────────
+         TAB 1 — INVOICE PARSER
+    ────────────────────────────────────────── -->
+    <section id="tab-invoice" class="tab-pane active">
+      <div class="invoice-layout">
+
+        <!-- LEFT: upload + pipeline -->
+        <div class="left-col">
+
+          <!-- Upload Card -->
+          <div class="card" id="uploadCard">
+            <div class="card-head">
+              <h2 class="card-title">Upload Invoice PDF</h2>
+              <p class="card-desc">AI extracts every field automatically</p>
+            </div>
+
+            <div class="upload-zone" id="uploadArea">
+              <div class="upload-illustration">📑</div>
+              <p class="upload-primary">Drag &amp; drop your invoice here</p>
+              <p class="upload-or">or</p>
+              <button type="button" class="btn btn-outline" onclick="document.getElementById('fileInput').click()">
+                Browse PDF
+              </button>
+              <p class="upload-hint">PDF only · Max 10 MB</p>
+            </div>
+            <input type="file" id="fileInput" accept=".pdf" hidden>
+
+            <!-- PDF Preview -->
+            <div id="pdfPreviewContainer" style="display:none;">
+              <iframe id="pdfPreview" title="Invoice Preview"></iframe>
+              <button type="button" class="btn btn-ghost btn-sm remove-btn" onclick="resetUploadArea()">
+                ✕ Remove file
+              </button>
+            </div>
+
+            <!-- Status -->
+            <div class="status-banner" id="statusIndicator" style="display:none;"></div>
+
+            <!-- Loading -->
+            <div class="loading-row" id="loadingWrap" style="display:none;">
+              <div class="spinner"></div>
+              <span id="loadingText">Uploading…</span>
+            </div>
+          </div>
+
+          <!-- Pipeline Progress Card -->
+          <div class="card" id="pipelineCard" style="display:none;">
+            <div class="card-head">
+              <h3 class="card-title">AI Pipeline Progress</h3>
+              <p class="card-desc">LangGraph multi-node processing</p>
+            </div>
+            <div class="pipeline" id="pipelineSteps">
+              <div class="p-step" data-step="ingestion">
+                <div class="p-dot"></div>
+                <div class="p-body">
+                  <span class="p-name">Document Ingestion</span>
+                  <span class="p-detail">Validates PDF integrity · selects extractor</span>
+                </div>
+              </div>
+              <div class="p-step" data-step="extraction">
+                <div class="p-dot"></div>
+                <div class="p-body">
+                  <span class="p-name">Text Extraction</span>
+                  <span class="p-detail">PyMuPDF → pdfplumber → PyPDF2 fallback</span>
+                </div>
+              </div>
+              <div class="p-step" data-step="cleaning">
+                <div class="p-dot"></div>
+                <div class="p-body">
+                  <span class="p-name">Text Cleaning</span>
+                  <span class="p-detail">Normalises whitespace &amp; encoding</span>
+                </div>
+              </div>
+              <div class="p-step" data-step="routing">
+                <div class="p-dot"></div>
+                <div class="p-body">
+                  <span class="p-name">Vendor Routing</span>
+                  <span class="p-detail">Loads GSTIN-based vendor rules from KB</span>
+                </div>
+              </div>
+              <div class="p-step" data-step="ai">
+                <div class="p-dot"></div>
+                <div class="p-body">
+                  <span class="p-name">Gemini AI Extraction</span>
+                  <span class="p-detail">Structured JSON via Gemini 2.5 Flash</span>
+                </div>
+              </div>
+              <div class="p-step" data-step="anomaly">
+                <div class="p-dot"></div>
+                <div class="p-body">
+                  <span class="p-name">Anomaly Detection</span>
+                  <span class="p-detail">Math · GSTIN format · HSN / GST rates</span>
+                </div>
+              </div>
+              <div class="p-step p-step-gated" data-step="learning">
+                <div class="p-dot"></div>
+                <div class="p-body">
+                  <div class="p-name-row">
+                    <span class="p-name">Profile Builder</span>
+                    <span class="p-cond-badge">if no anomaly errors</span>
+                  </div>
+                  <span class="p-detail">Generates &amp; saves vendor rules · skipped if errors found</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div><!-- /left-col -->
+
+        <!-- RIGHT: form + anomaly results -->
+        <div class="right-col">
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">Extracted Invoice Data</h2>
+              <p class="card-desc">Auto-filled after AI processing · review &amp; correct before exporting</p>
+            </div>
+
+            <form id="facturaForm">
+              <div class="form-grid">
+
+                <div class="fg">
+                  <label for="gstin">GSTIN (Bill To)</label>
+                  <input type="text" id="gstin" name="gstin" placeholder="e.g. 09AAKCC1645G1ZN">
+                </div>
+
+                <div class="fg">
+                  <label for="seller_gstin">Seller GSTIN</label>
+                  <input type="text" id="seller_gstin" name="seller_gstin" placeholder="e.g. 07AAKCC1645G1ZN">
+                </div>
+
+                <div class="fg">
+                  <label for="place_of_supply">Place of Supply</label>
+                  <input type="text" id="place_of_supply" name="place_of_supply" placeholder="e.g. UTTAR PRADESH">
+                </div>
+
+                <div class="fg">
+                  <label for="seller_fssai">Seller FSSAI</label>
+                  <input type="text" id="seller_fssai" name="seller_fssai" placeholder="e.g. 12822999000310">
+                </div>
+
+                <div class="fg fg-full">
+                  <label for="customer_name">Customer Name</label>
+                  <input type="text" id="customer_name" name="customer_name" placeholder="e.g. Saurav Kumar">
+                </div>
+
+                <div class="fg fg-full">
+                  <label for="customer_address">Customer Address</label>
+                  <input type="text" id="customer_address" name="customer_address" placeholder="Full billing address">
+                </div>
+
+                <!-- Items Table -->
+                <div class="fg fg-full">
+                  <div class="items-header">
+                    <label>Line Items</label>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="addItemRow()">+ Add Row</button>
+                  </div>
+                  <div class="table-wrap">
+                    <table class="items-table" id="itemsTable">
+                      <thead>
+                        <tr>
+                          <th style="width:34%">Description</th>
+                          <th style="width:12%">HSN</th>
+                          <th style="width:9%">Qty</th>
+                          <th style="width:14%">Unit Price</th>
+                          <th>Discount</th>
+                          <th>GST %</th>
+                          <th>GST Amount</th>
+                          <th style="width:16%">Subtotal</th>
+                          <th style="width:7%"></th>
+                        </tr>
+                      </thead>
+                      <tbody id="itemsTableBody">
+                        <tr class="item-row" data-index="0">
+                          <td><input type="text" name="item_description_0" placeholder="Description" class="ti"></td>
+                          <td><input type="text" name="item_hsn_0" placeholder="HSN" class="ti"></td>
+                          <td><input type="number" name="item_quantity_0" placeholder="1" step="any" class="ti" onchange="calculateItemSubtotal(0)"></td>
+                          <td><input type="number" name="item_unit_price_0" placeholder="0.00" step="any" class="ti" onchange="calculateItemSubtotal(0)"></td>
+                          <td><input type="number" name="item_discount_0" step="0.01" class="ti" onchange="calculateItemSubtotal(0)"></td>
+                          <td><input type="number" name="item_tax_rate_0" placeholder="18" step="any" class="ti"></td>
+                          <td><input type="number" name="item_gst_amount_0" step="0.01" class="ti"></td>
+                          <td><input type="number" name="item_subtotal_0" placeholder="0.00" step="0.01" class="ti"></td>
+                          <td><button type="button" class="btn-del" onclick="removeItemRow(0)" title="Remove">×</button></td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <!-- Tax fields -->
+                <div class="fg">
+                  <label for="payment_method">Payment Method</label>
+                  <select id="payment_method" name="payment_method">
+                    <option value="">Select…</option>
+                    <option value="CASH">Cash</option>
+                    <option value="CREDIT">Credit</option>
+                    <option value="CARD">Card</option>
+                    <option value="TRANSFER">Bank Transfer</option>
+                  </select>
+                </div>
+
+                <div class="fg">
+                  <label for="currency">Currency</label>
+                  <select id="currency" name="currency">
+                    <option value="">Select…</option>
+                    <option value="INR">INR — Indian Rupees</option>
+                    <option value="USD">USD — Dollars</option>
+                    <option value="EUR">EUR — Euros</option>
+                  </select>
+                </div>
+
+                <div class="fg">
+                  <label for="discount">Invoice Discount</label>
+                  <input type="number" id="discount" name="discount" placeholder="0.00" step="0.01">
+                </div>
+
+                <div class="fg">
+                  <label for="charges">Taxable Charges</label>
+                  <input type="number" id="charges" name="charges" placeholder="0.00" step="0.01">
+                </div>
+
+                <div class="fg">
+                  <label for="subtotal">Taxable Value (Subtotal)</label>
+                  <input type="number" id="subtotal" name="subtotal" placeholder="0.00" step="0.01">
+                </div>
+
+                <div class="fg">
+                  <label for="cgst">CGST Amount</label>
+                  <input type="number" id="cgst" name="cgst" placeholder="0.00" step="0.01">
+                </div>
+
+                <div class="fg">
+                  <label for="sgst">SGST / UTGST Amount</label>
+                  <input type="number" id="sgst" name="sgst" placeholder="0.00" step="0.01">
+                </div>
+
+                <div class="fg">
+                  <label for="igst">IGST Amount</label>
+                  <input type="number" id="igst" name="igst" placeholder="0.00" step="0.01">
+                </div>
+
+                <div class="fg">
+                  <label for="cess">Cess Amount</label>
+                  <input type="number" id="cess" name="cess" placeholder="0.00" step="0.01">
+                </div>
+
+                <div class="fg">
+                  <label for="rounding">Rounding Adjustment</label>
+                  <input type="number" id="rounding" name="rounding" placeholder="0.00" step="0.01">
+                </div>
+
+                <div class="fg">
+                  <label for="total">Invoice Total</label>
+                  <input type="number" id="total" name="total" placeholder="0.00" step="0.01" class="total-field">
+                </div>
+
+              </div><!-- /form-grid -->
+
+              <!-- Anomaly Detection Panel -->
+              <div id="anomalyPanel" style="display:none;">
+                <div class="section-sep">
+                  <span>Anomaly Detection Results</span>
+                </div>
+                <div id="anomalyContent"></div>
+              </div>
+
+              <!-- Actions -->
+              <div class="form-actions">
+                <button type="button" class="btn btn-ghost" onclick="clearForm()">Clear Form</button>
+                <button type="submit" class="btn btn-primary">⬇ Export to Excel</button>
+              </div>
+
+            </form>
+          </div><!-- /card -->
+        </div><!-- /right-col -->
+
+      </div><!-- /invoice-layout -->
+    </section>
+
+    <!-- ──────────────────────────────────────────
+         TAB 2 — PO RECONCILIATION
+    ────────────────────────────────────────── -->
+    <section id="tab-matching" class="tab-pane">
+      <div class="matching-layout">
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Three-Way Reconciliation</h2>
+            <p class="card-desc">Upload a purchase order, an invoice, and a goods receipt to verify billed quantities and prices.</p>
+          </div>
+
+          <div class="upload-pair">
+            <div class="upload-slot">
+              <div class="slot-label">
+                <span class="slot-num">1</span> Purchase Order PDF
+              </div>
+              <div class="upload-zone upload-zone-sm" id="poUploadArea" onclick="document.getElementById('poFileInput').click()">
+                <div class="upload-illustration sm">📋</div>
+                <p class="upload-primary sm" id="poFileName">Click to select PO PDF</p>
+              </div>
+              <input type="file" id="poFileInput" accept=".pdf" hidden>
+            </div>
+
+            <div class="upload-slot">
+              <div class="slot-label">
+                <span class="slot-num">2</span> Invoice PDF
+              </div>
+              <div class="upload-zone upload-zone-sm" id="invoiceUploadArea" onclick="document.getElementById('invoiceFileInput').click()">
+                <div class="upload-illustration sm">🧾</div>
+                <p class="upload-primary sm" id="invoiceFileName">Click to select Invoice PDF</p>
+              </div>
+              <input type="file" id="invoiceFileInput" accept=".pdf" hidden>
+            </div>
+
+            <div class="upload-slot">
+              <div class="slot-label">
+                <span class="slot-num">3</span> Goods Receipt PDF
+              </div>
+              <label class="upload-zone upload-zone-sm" id="receiptUploadArea" for="receiptFileInput">
+                <p class="upload-primary sm" id="receiptFileName">Click to select receipt PDF</p>
+              </label>
+              <input type="file" id="receiptFileInput" accept=".pdf" class="receipt-file-input"
+                     aria-label="Goods receipt PDF">
+            </div>
+          </div>
+
+          <div class="match-run">
+            <button class="btn btn-primary btn-lg" id="runMatchingBtn" onclick="runMatching()" disabled>
+              Reconcile Documents
+            </button>
+            <p class="run-hint">All three PDFs required</p>
+          </div>
+        </div>
+
+        <!-- Matching Status -->
+        <div class="status-banner" id="matchStatusBanner" style="display:none;"></div>
+        <div class="loading-row" id="matchLoadingWrap" style="display:none;">
+          <div class="spinner"></div>
+          <span id="matchLoadingText">Extracting documents…</span>
+        </div>
+
+        <!-- Matching Result (rendered by JS) -->
+        <div id="matchingResult"></div>
+
+      </div><!-- /matching-layout -->
+    </section>
+
+    <!-- ──────────────────────────────────────────
+         TAB 3 — KNOWLEDGE BASE
+    ────────────────────────────────────────── -->
+    <section id="tab-kb" class="tab-pane">
+      <div class="kb-layout">
+
+        <div class="card kb-main">
+          <div class="card-head kb-head">
+            <div>
+              <h2 class="card-title">Vendor Knowledge Base</h2>
+              <p class="card-desc">Vendor-specific extraction rules learned automatically via Human-in-the-Loop (HITL) corrections</p>
+            </div>
+            <button class="btn btn-outline btn-sm" onclick="fetchKB()">↺ Refresh</button>
+          </div>
+          <div id="kbContent">
+            <div class="kb-empty">Loading vendor knowledge base…</div>
+          </div>
+        </div>
+
+        <div class="kb-sidebar">
+
+          <!-- HITL explainer -->
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title">How HITL Learning Works</h3>
+            </div>
+            <div class="hitl-steps">
+              <div class="hitl-step">
+                <div class="hitl-num">1</div>
+                <div class="hitl-text">
+                  <strong>Upload Invoice PDF</strong><br>
+                  AI extracts all fields, then runs math, GSTIN &amp; HSN checks
+                </div>
+              </div>
+              <div class="hitl-step">
+                <div class="hitl-num">2</div>
+                <div class="hitl-text">
+                  <strong>Anomaly Gate</strong><br>
+                  If errors found, KB update is blocked — review the anomaly panel and fix issues first
+                </div>
+              </div>
+              <div class="hitl-step">
+                <div class="hitl-num">3</div>
+                <div class="hitl-text">
+                  <strong>Review, Correct &amp; Export</strong><br>
+                  Fix any extraction errors, then export to Excel — corrections are sent to Gemini
+                </div>
+              </div>
+              <div class="hitl-step">
+                <div class="hitl-num">4</div>
+                <div class="hitl-text">
+                  <strong>AI Learns Permanently</strong><br>
+                  Next invoice from the same vendor skips re-learning and uses saved rules
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Anomaly checks explainer -->
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title">Anomaly Detection Checks</h3>
+            </div>
+            <div class="check-list">
+              <div class="check-item">
+                <span class="check-icon">🔢</span>
+                <div>
+                  <strong>Math Verification</strong><br>
+                  <span class="check-desc">subtotal + CGST + SGST + IGST + cess must equal total (±₹1)</span>
+                </div>
+              </div>
+              <div class="check-item">
+                <span class="check-icon">🏷️</span>
+                <div>
+                  <strong>GSTIN Format</strong><br>
+                  <span class="check-desc">Buyer &amp; seller GSTINs validated against official 15-char pattern</span>
+                </div>
+              </div>
+              <div class="check-item">
+                <span class="check-icon">💰</span>
+                <div>
+                  <strong>HSN Rate Validation</strong><br>
+                  <span class="check-desc">Per-item GST % validated against 160+ codes from CBIC notifications</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div><!-- /kb-sidebar -->
+      </div><!-- /kb-layout -->
+    </section>
+
+  </main>
+
+  <!-- HITL Toast -->
+  <div id="hitlToast" class="toast" style="display:none;">
+    🧠 AI is learning permanent rules for this vendor…
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>

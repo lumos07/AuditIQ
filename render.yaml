@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: auditiq
+    runtime: docker
+    plan: 0.5c-512mb
+    numInstances: 1
+    healthCheckPath: /ready
+    disk:
+      name: auditiq-data
+      mountPath: /app/billing-data
+      sizeGB: 1
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ACCESS_PASSWORD
+        sync: false
+      - key: REQUIRE_ACCESS_PASSWORD
+        value: "true"
+      - key: BILLING_LEDGER_PATH
+        value: /app/billing-data/ledger.sqlite3
+      - key: VENDOR_KB_PATH
+        value: /app/billing-data/vendor_profiles.json

@@ -83,7 +83,7 @@ async def restrict_operator_access(request: Request, call_next):
                 return JSONResponse({"detail": "Cross-origin requests are not permitted"}, status_code=403)
 
     response = await call_next(request)
-    if password:
+    if password or settings.frontend_origin:
         response.headers["Cache-Control"] = "no-store"
     return response
 

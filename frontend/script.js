@@ -970,8 +970,14 @@ function loadDashboard() {
   fetchKB();
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
   if (!API) {
+    loadDashboard();
+    return;
+  }
+
+  const health = await apiFetch('/health', { credentials: 'omit' }).catch(() => null);
+  if (health?.status !== 401) {
     loadDashboard();
     return;
   }

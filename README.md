@@ -317,8 +317,8 @@ curl "http://localhost:8000/result/abc-123"
 
 ## Author
 
-**Saurav Kumar** — Built as a portfolio project showcasing LangGraph pipelines, Gemini AI integration, anomaly detection, and HITL learning.
+**lumos07** — Built as a portfolio project showcasing LangGraph pipelines, Gemini AI integration, anomaly detection, and HITL learning.
 
 ## License
 
-Personal learning project by Saurav Kumar. Free to use for educational purposes.
+Personal learning project by lumos07. Free to use for educational purposes.

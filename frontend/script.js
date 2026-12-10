@@ -1,7 +1,14 @@
 /* ═══════════════════════════════════════════════════════════
    GLOBAL STATE
 ═══════════════════════════════════════════════════════════ */
-const API = '';
+const API = new URL(document.currentScript.src).pathname === '/script.js' ? '/api' : '';
+let operatorAuthorization = '';
+
+function apiFetch(path, options = {}) {
+  const headers = new Headers(options.headers);
+  if (operatorAuthorization) headers.set('Authorization', operatorAuthorization);
+  return fetch(`${API}${path}`, { ...options, headers });
+}
 let currentJobId      = null;
 let pollingInterval   = null;
 let statusTimeout     = null;
@@ -85,7 +92,7 @@ async function handleFileSelection(file) {
 async function uploadFile(file) {
   const fd = new FormData();
   fd.append('file', file);
-  const res = await fetch(`${API}/upload`, { method: 'POST', body: fd });
+  const res = await apiFetch('/upload', { method: 'POST', body: fd });
   if (!res.ok) throw new Error(`Server ${res.status}`);
   return res.json();
 }
@@ -101,7 +108,7 @@ function startPolling(jobId) {
       return;
     }
     try {
-      const status = await fetch(`${API}/status/${jobId}`).then(r => r.json());
+      const status = await apiFetch(`/status/${jobId}`).then(r => r.json());
 
       if (status.logs) updatePipelineFromLogs(status.logs);
 
@@ -119,7 +126,7 @@ function startPolling(jobId) {
 
 async function onJobComplete(jobId) {
   try {
-    const result = await fetch(`${API}/result/${jobId}`).then(r => r.json());
+    const result = await apiFetch(`/result/${jobId}`).then(r => r.json());
 
     const data       = result.extracted_data || {};
     const validation = data.validation || {};
@@ -405,7 +412,7 @@ document.getElementById('facturaForm').addEventListener('submit', async e => {
 
     // HITL learning (fire-and-forget)
     if (currentJobId) {
-      fetch(`${API}/learn-from-correction`, {
+      apiFetch('/learn-from-correction', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ job_id: currentJobId, corrected_data: data }),
@@ -421,7 +428,7 @@ document.getElementById('facturaForm').addEventListener('submit', async e => {
     }
 
     // Excel download
-    const res = await fetch(`${API}/save-invoice-excel`, {
+    const res = await apiFetch('/save-invoice-excel', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
@@ -532,7 +539,7 @@ async function runMatching() {
     const fd = new FormData();
     for (const [field, file] of matchingFiles) fd.append(field, file);
 
-    const res = await fetch(`${API}/match`, { method: 'POST', body: fd });
+    const res = await apiFetch('/match', { method: 'POST', body: fd });
     if (!res.ok) throw new Error(`Server ${res.status}`);
 
     const job = await res.json();
@@ -561,10 +568,10 @@ function startMatchPolling(jobId) {
       return;
     }
     try {
-      const status = await fetch(`${API}/match-status/${jobId}`).then(r => r.json());
+      const status = await apiFetch(`/match-status/${jobId}`).then(r => r.json());
       if (status.status === 'COMPLETED') {
         clearInterval(matchPolling);
-        const full = await fetch(`${API}/match-result/${jobId}`).then(r => r.json());
+        const full = await apiFetch(`/match-result/${jobId}`).then(r => r.json());
         showMatchLoading(false);
         showMatchStatus('success', `✓ Matching complete — ${status.match_status?.replace(/_/g,' ')} → ${status.recommendation}`);
         renderMatchingResult(full);
@@ -827,7 +834,7 @@ async function fetchKB() {
   content.innerHTML = '<div class="kb-empty">Loading…</div>';
 
   try {
-    const kb = await fetch(`${API}/knowledge-base`).then(r => r.json());
+    const kb = await apiFetch('/knowledge-base').then(r => r.json());
     const entries = Object.entries(kb);
     if (entries.length === 0) {
       content.innerHTML = `
@@ -869,7 +876,7 @@ async function fetchKB() {
 ═══════════════════════════════════════════════════════════ */
 async function fetchSystemMetrics() {
   try {
-    const d = await fetch(`${API}/system-metrics`).then(r => r.json());
+    const d = await apiFetch('/system-metrics').then(r => r.json());
     document.getElementById('statVendors').textContent = d.vendors_mastered;
     document.getElementById('statTokens').textContent  = d.tokens_saved?.toLocaleString() || '—';
     document.getElementById('statTime').textContent    = d.avg_auto_time || '—';
@@ -958,9 +965,54 @@ function fmt(n) {
 /* ═══════════════════════════════════════════════════════════
    INIT
 ═══════════════════════════════════════════════════════════ */
-document.addEventListener('DOMContentLoaded', () => {
+function loadDashboard() {
   fetchSystemMetrics();
   fetchKB();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  if (!API) {
+    loadDashboard();
+    return;
+  }
+
+  const dialog = document.getElementById('operatorLogin');
+  const form = document.getElementById('operatorLoginForm');
+  const password = document.getElementById('operatorPassword');
+  const status = document.getElementById('operatorLoginStatus');
+  const submit = form.querySelector('button');
+
+  dialog.addEventListener('cancel', event => event.preventDefault());
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    submit.disabled = true;
+    status.textContent = 'Connecting to AuditIQ…';
+
+    try {
+      const credentials = new TextEncoder().encode(`auditiq:${password.value}`);
+      const token = btoa(Array.from(credentials, byte => String.fromCharCode(byte)).join(''));
+      const authorization = `Basic ${token}`;
+      const response = await apiFetch('/health', { headers: { Authorization: authorization } });
+      if (response.status === 401) {
+        status.textContent = 'Incorrect access password.';
+        return;
+      }
+      if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) {
+        throw new Error('Backend unavailable');
+      }
+
+      operatorAuthorization = authorization;
+      password.value = '';
+      dialog.close();
+      loadDashboard();
+    } catch {
+      status.textContent = 'AuditIQ is unavailable. If the backend is waking up, try again in a minute.';
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  dialog.showModal();
 });
 
 window.addEventListener('beforeunload', () => {

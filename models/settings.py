@@ -13,6 +13,7 @@ class Settings(BillingSettings):
 
     access_password: SecretStr | None = None
     require_access_password: bool = False
+    frontend_origin: str | None = None
 
     # === CONFIGURACIÓN DE BASE DE DATOS ===
     database_url: Optional[str] = Field(
@@ -59,6 +60,7 @@ class Settings(BillingSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         case_sensitive=False,
+        hide_input_in_errors=True,
         extra="ignore"
     )
     

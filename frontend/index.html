@@ -511,6 +511,16 @@
     🧠 AI is learning permanent rules for this vendor…
   </div>
 
+  <dialog id="operatorLogin" aria-labelledby="operatorLoginTitle">
+    <form id="operatorLoginForm">
+      <h2 id="operatorLoginTitle">Sign in to AuditIQ</h2>
+      <label for="operatorPassword">Access password</label>
+      <input id="operatorPassword" type="password" required autocomplete="current-password">
+      <button class="btn btn-primary" type="submit">Sign in</button>
+      <p id="operatorLoginStatus" role="status"></p>
+    </form>
+  </dialog>
+
   <script src="script.js"></script>
 </body>
 </html>

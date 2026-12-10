@@ -37,6 +37,18 @@ def test_authenticated_cross_origin_changes_are_rejected(hosted):
     assert response.status_code == 404
 
 
+def test_only_configured_vercel_origin_can_change_data(hosted, monkeypatch):
+    monkeypatch.setattr(settings, "frontend_origin", "https://auditiq.vercel.app")
+    endpoint = "/jobs/example"
+    origin = {"Origin": "https://auditiq.vercel.app"}
+    auth = ("auditiq", "test-password")
+
+    assert hosted.delete(endpoint, headers=origin).status_code == 401
+    assert hosted.delete(endpoint, headers=origin, auth=auth).status_code == 404
+    for unrelated_origin in ("https://auditiq.vercel.app.example", "http://auditiq.vercel.app"):
+        assert hosted.delete(endpoint, headers={"Origin": unrelated_origin}, auth=auth).status_code == 403
+
+
 def test_hosted_mode_fails_startup_without_password(monkeypatch):
     monkeypatch.setattr(settings, "require_access_password", True)
     monkeypatch.setattr(settings, "access_password", None)

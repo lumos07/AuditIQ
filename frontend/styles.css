@@ -46,6 +46,26 @@ body {
   min-height: 100vh;
 }
 
+#operatorLogin {
+  width: min(380px, calc(100% - 32px));
+  margin: auto;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  color: var(--text);
+  box-shadow: var(--shadow-md);
+}
+
+#operatorLogin::backdrop { background: rgb(15 23 42 / 58%); }
+#operatorLoginForm { display: grid; gap: 12px; }
+#operatorPassword {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border-dk);
+  border-radius: var(--radius-sm);
+  font: inherit;
+}
+
 /* ═══════════════════════════════════════════════════════════
    HEADER
 ═══════════════════════════════════════════════════════════ */

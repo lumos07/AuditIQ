@@ -78,7 +78,8 @@ async def restrict_operator_access(request: Request, call_next):
                 same_host = parsed.scheme in {"https", "http"} and parsed.netloc.lower() == request.headers.get("host", "").lower()
             except ValueError:
                 same_host = False
-            if not same_host:
+            trusted_frontend = settings.frontend_origin and origin == settings.frontend_origin.rstrip("/")
+            if not (same_host or trusted_frontend):
                 return JSONResponse({"detail": "Cross-origin requests are not permitted"}, status_code=403)
 
     response = await call_next(request)
